@@ -3,6 +3,7 @@ import { useState } from "react";
 import MainLayout from "./components/Mainlayout";
 
 import Dashboard from "./pages/Dashboards";
+import Organization from "./pages/Organizations";
 import MembershipFees from "./pages/MembershipFees";
 import BudgetManagement from "./pages/BudgetManagement";
 import Liquidation from "./pages/Liquidation";
@@ -13,7 +14,6 @@ import auditTrail from "./pages/Reports/audittrail";
 import Login from "./pages/login";
 
 import "./styles/dashboard.css";
-import { Import } from "lucide-react";
 
 export default function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
@@ -22,15 +22,18 @@ export default function App() {
 
   const [page, setPage] = useState("Dashboard");
 
- const pages = {
-  "Dashboard": Dashboard,
-  "Membership Fees": MembershipFees,
-  "Budget Management": BudgetManagement,
-  "Liquidation": Liquidation, 
-  "Settings": Settings,
-  "Calendar": Calendar,
-  "Audit Trail": auditTrail,
-};
+  const pages = {
+    "Dashboard": Dashboard,
+    "Organization": Organization,
+    "Organizations": Organization,
+    "Membership Fees": MembershipFees,
+    "Budget Management": BudgetManagement,
+    "Liquidation": Liquidation,
+    "Reports": Reports,
+    "Settings": Settings,
+    "Calendar": Calendar,
+    "Audit Trail": auditTrail,
+  };
 
   const handleLoginSuccess = () => {
     localStorage.setItem("isLoggedIn", "true");
