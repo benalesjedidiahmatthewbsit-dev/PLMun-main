@@ -20,6 +20,11 @@ export default function App() {
     return localStorage.getItem("isLoggedIn") === "true";
   });
 
+  const [currentUser, setCurrentUser] = useState(() => {
+    const saved = localStorage.getItem("plmun_current_user");
+    return saved ? JSON.parse(saved) : null;
+  });
+
   const [page, setPage] = useState("Dashboard");
 
   const pages = {
@@ -35,17 +40,23 @@ export default function App() {
     "Audit Trail": auditTrail,
   };
 
-  const handleLoginSuccess = () => {
+  const handleLoginSuccess = (account) => {
     localStorage.setItem("isLoggedIn", "true");
+    if (account) {
+      localStorage.setItem("plmun_current_user", JSON.stringify(account));
+      setCurrentUser(account);
+    }
     setIsLoggedIn(true);
   };
 
   const handleLogout = () => {
     localStorage.removeItem("isLoggedIn");
+    localStorage.removeItem("plmun_current_user");
+    setCurrentUser(null);
     setIsLoggedIn(false);
   };
 
-  if (!isLoggedIn) {
+  if (!isLoggedIn || !currentUser) {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
@@ -56,9 +67,10 @@ export default function App() {
       activePage={page}
       onPageChange={setPage}
       onLogout={handleLogout}
+      currentUser={currentUser}
     >
       {ActivePage ? (
-        <ActivePage />
+        <ActivePage currentUser={currentUser} />
       ) : (
         <div className="page-placeholder">
           <h1>{page}</h1>

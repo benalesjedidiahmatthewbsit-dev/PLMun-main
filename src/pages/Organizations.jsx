@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import {
   Building2,
   Users,
-  UserCheck,
   Wallet,
   Plus,
   Pencil,
@@ -12,12 +11,21 @@ import {
   Search,
   ShieldCheck,
   RotateCcw,
+  Lock,
 } from "lucide-react";
 import "../styles/organizations.css";
+import { PERMISSIONS, filterByUserScope, isUniversityWide } from "../utils/permissions";
 
 const STORAGE_KEY = "plmun_membership_fees";
 
-export default function Organizations() {
+export default function Organizations({ currentUser }) {
+  const user =
+    currentUser || JSON.parse(localStorage.getItem("plmun_current_user") || "null");
+
+  // True ONLY for UPSO and OSA
+  const canManage = PERMISSIONS.canManageOrganizations(user?.role);
+  const universityWide = isUniversityWide(user?.role);
+
   const [organizations, setOrganizations] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
@@ -52,14 +60,14 @@ export default function Organizations() {
     status: "Accredited",
   });
 
-  // Sync automatically to shared localStorage (used by both Organizations & Membership Fees)
+  // Sync automatically to shared localStorage
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(organizations));
   }, [organizations]);
 
   const handleCreateOrg = (e) => {
     e.preventDefault();
-    if (!formData.name.trim()) return;
+    if (!canManage || !formData.name.trim()) return;
 
     const generatedCode =
       formData.code.trim().toUpperCase() ||
@@ -81,7 +89,7 @@ export default function Organizations() {
       adviser: formData.adviser.trim() || "TBD",
       targetAmount: parseFloat(formData.targetAmount) || 0,
       status: formData.status,
-      remittances: [], // Shared array for Membership Fees module
+      remittances: [],
     };
 
     setOrganizations((prev) => [newOrg, ...prev]);
@@ -99,6 +107,7 @@ export default function Organizations() {
   };
 
   const startEditing = (org) => {
+    if (!canManage) return;
     setEditingId(org.id);
     setEditForm({
       name: org.name || "",
@@ -113,7 +122,7 @@ export default function Organizations() {
   };
 
   const saveEdit = (id) => {
-    if (!editForm.name.trim()) return;
+    if (!canManage || !editForm.name.trim()) return;
 
     setOrganizations((prev) =>
       prev.map((org) =>
@@ -136,27 +145,38 @@ export default function Organizations() {
   };
 
   const handleDeleteOrg = (id) => {
+    if (!canManage) return;
     setOrganizations((prev) => prev.filter((org) => org.id !== id));
   };
 
   const handleZeroOutAll = () => {
+    if (!canManage) return;
     localStorage.removeItem(STORAGE_KEY);
     setOrganizations([]);
     setEditingId(null);
     setIsAdding(false);
   };
 
-  // Summary KPIs
-  const totalOrgs = organizations.length;
-  const accreditedCount = organizations.filter((o) => (o.status || "Accredited") === "Accredited").length;
-  const totalCombinedTarget = organizations.reduce((sum, o) => sum + Number(o.targetAmount || 0), 0);
-  const totalCombinedCollected = organizations.reduce(
-    (sum, o) => sum + (o.remittances || []).reduce((s, r) => s + Number(r.amount || 0), 0),
+  // Scope visible organizations based on user's role (Org-level vs University-Wide)
+  const scopedOrgs = filterByUserScope(organizations, user, "code");
+
+  // Summary KPIs based on visible scope
+  const totalOrgs = scopedOrgs.length;
+  const accreditedCount = scopedOrgs.filter(
+    (o) => (o.status || "Accredited") === "Accredited"
+  ).length;
+  const totalCombinedTarget = scopedOrgs.reduce(
+    (sum, o) => sum + Number(o.targetAmount || 0),
+    0
+  );
+  const totalCombinedCollected = scopedOrgs.reduce(
+    (sum, o) =>
+      sum + (o.remittances || []).reduce((s, r) => s + Number(r.amount || 0), 0),
     0
   );
 
   // Filtered list
-  const filteredOrgs = organizations.filter((org) => {
+  const filteredOrgs = scopedOrgs.filter((org) => {
     const matchesSearch =
       org.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       (org.code || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -169,7 +189,10 @@ export default function Organizations() {
   });
 
   const formatPHP = (num) =>
-    `₱${Number(num).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    `₱${Number(num).toLocaleString("en-PH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
 
   return (
     <div className="org-container">
@@ -178,27 +201,49 @@ export default function Organizations() {
         <div>
           <h1>Student Organizations Registry</h1>
           <p>
-            Manage accredited PLMun student organizations — changes automatically sync with Membership Fees
+            {universityWide
+              ? "University-wide directory of accredited PLMun student organizations"
+              : `Viewing assigned organization profile (${user?.orgCode || "N/A"}) — Read-Only`}
           </p>
         </div>
 
         <div className="org-header-actions">
-          <button
-            type="button"
-            className="org-primary-btn"
-            onClick={() => setIsAdding((prev) => !prev)}
-          >
-            <Plus size={16} /> {isAdding ? "Close Form" : "Register Organization"}
-          </button>
+          {canManage ? (
+            <>
+              <button
+                type="button"
+                className="org-primary-btn"
+                onClick={() => setIsAdding((prev) => !prev)}
+              >
+                <Plus size={16} /> {isAdding ? "Close Form" : "Register Organization"}
+              </button>
 
-          <button
-            type="button"
-            className="org-reset-btn"
-            onClick={handleZeroOutAll}
-            title="Clear all organizations"
-          >
-            <RotateCcw size={16} /> Zero Out All
-          </button>
+              <button
+                type="button"
+                className="org-reset-btn"
+                onClick={handleZeroOutAll}
+                title="Clear all organizations"
+              >
+                <RotateCcw size={16} /> Zero Out All
+              </button>
+            </>
+          ) : (
+            <span
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                background: "#f3f4f6",
+                color: "#4b5563",
+                padding: "8px 14px",
+                borderRadius: "8px",
+                fontSize: "0.82rem",
+                fontWeight: 600,
+              }}
+            >
+              <Lock size={14} /> View-Only ({user?.role || "Guest"})
+            </span>
+          )}
         </div>
       </div>
 
@@ -206,7 +251,7 @@ export default function Organizations() {
       <div className="org-kpi-grid">
         <div className="org-kpi-card">
           <div className="org-kpi-top">
-            <span>Registered Organizations</span>
+            <span>{universityWide ? "Registered Organizations" : "Assigned Organization"}</span>
             <Building2 size={20} className="icon-blue" />
           </div>
           <h2>{totalOrgs}</h2>
@@ -224,11 +269,11 @@ export default function Organizations() {
 
         <div className="org-kpi-card">
           <div className="org-kpi-top">
-            <span>Combined Target Fees</span>
+            <span>Target Membership Fees</span>
             <Wallet size={20} className="icon-purple" />
           </div>
           <h2>{formatPHP(totalCombinedTarget)}</h2>
-          <small>Total expected across all orgs</small>
+          <small>Expected collection target</small>
         </div>
 
         <div className="org-kpi-card">
@@ -237,12 +282,12 @@ export default function Organizations() {
             <Users size={20} className="icon-amber" />
           </div>
           <h2 className="text-green">{formatPHP(totalCombinedCollected)}</h2>
-          <small>Live collections from blocks</small>
+          <small>Recorded by UBC</small>
         </div>
       </div>
 
-      {/* Add Organization Form */}
-      {isAdding && (
+      {/* Add Organization Form (UPSO & OSA Only) */}
+      {canManage && isAdding && (
         <div className="org-panel org-add-panel">
           <h3>Register New Student Organization</h3>
           <form className="org-form" onSubmit={handleCreateOrg}>
@@ -384,14 +429,16 @@ export default function Organizations() {
                 <th>Target Fee</th>
                 <th>Collected</th>
                 <th>Status</th>
-                <th>Actions</th>
+                {canManage && <th>Actions</th>}
               </tr>
             </thead>
             <tbody>
               {filteredOrgs.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="org-empty-row">
-                    No organizations registered yet. Click <strong>+ Register Organization</strong> above—it will automatically appear in Membership Fees.
+                  <td colSpan={canManage ? 7 : 6} className="org-empty-row">
+                    {canManage
+                      ? "No organizations registered yet. Click + Register Organization above."
+                      : `No organization profile found for "${user?.orgCode}". Ask UPSO or OSA to register it first.`}
                   </td>
                 </tr>
               ) : (
@@ -404,7 +451,7 @@ export default function Organizations() {
 
                   return (
                     <tr key={org.id}>
-                      {editingId === org.id ? (
+                      {canManage && editingId === org.id ? (
                         <>
                           <td>
                             <input
@@ -421,7 +468,6 @@ export default function Organizations() {
                                 className="org-inline-input"
                                 value={editForm.name}
                                 onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                                placeholder="Organization Name"
                               />
                               <input
                                 type="text"
@@ -430,7 +476,6 @@ export default function Organizations() {
                                 onChange={(e) =>
                                   setEditForm({ ...editForm, college: e.target.value })
                                 }
-                                placeholder="College / Dept"
                               />
                             </div>
                           </td>
@@ -443,7 +488,6 @@ export default function Organizations() {
                                 onChange={(e) =>
                                   setEditForm({ ...editForm, president: e.target.value })
                                 }
-                                placeholder="President"
                               />
                               <input
                                 type="text"
@@ -452,7 +496,6 @@ export default function Organizations() {
                                 onChange={(e) =>
                                   setEditForm({ ...editForm, treasurer: e.target.value })
                                 }
-                                placeholder="Treasurer"
                               />
                               <input
                                 type="text"
@@ -461,7 +504,6 @@ export default function Organizations() {
                                 onChange={(e) =>
                                   setEditForm({ ...editForm, adviser: e.target.value })
                                 }
-                                placeholder="Adviser"
                               />
                             </div>
                           </td>
@@ -535,24 +577,26 @@ export default function Organizations() {
                               {currentStatus}
                             </span>
                           </td>
-                          <td className="org-actions">
-                            <button
-                              type="button"
-                              className="btn-edit-sm"
-                              onClick={() => startEditing(org)}
-                              title="Edit Organization"
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-delete-sm"
-                              onClick={() => handleDeleteOrg(org.id)}
-                              title="Delete Organization"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </td>
+                          {canManage && (
+                            <td className="org-actions">
+                              <button
+                                type="button"
+                                className="btn-edit-sm"
+                                onClick={() => startEditing(org)}
+                                title="Edit Organization"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-delete-sm"
+                                onClick={() => handleDeleteOrg(org.id)}
+                                title="Delete Organization"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </td>
+                          )}
                         </>
                       )}
                     </tr>
