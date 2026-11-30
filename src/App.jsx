@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import MainLayout from "./components/Mainlayout";
 
+import RequestsApprovals from "./pages/RequestsApprovals";
+import Disbursements from "./pages/Disbursements";
 import Dashboard from "./pages/Dashboards";
 import Organization from "./pages/Organizations";
 import MembershipFees from "./pages/MembershipFees";
@@ -10,7 +12,7 @@ import Liquidation from "./pages/Liquidation";
 import Reports from "./pages/Report";
 import Settings from "./pages/Settings/settings";
 import Calendar from "./pages/Monitoring/calendar";
-import auditTrail from "./pages/Reports/audittrail";
+import AuditTrail from "./pages/Reports/audittrail";
 import Login from "./pages/login";
 
 import "./styles/dashboard.css";
@@ -28,6 +30,11 @@ export default function App() {
   const [page, setPage] = useState("Dashboard");
 
   const pages = {
+    "Requests & Approvals": RequestsApprovals,
+    "Requests and Approvals": RequestsApprovals,
+    "Budget Requests": RequestsApprovals,
+    "Disbursement": Disbursements,
+    "Disbursements": Disbursements,
     "Dashboard": Dashboard,
     "Organization": Organization,
     "Organizations": Organization,
@@ -37,7 +44,7 @@ export default function App() {
     "Reports": Reports,
     "Settings": Settings,
     "Calendar": Calendar,
-    "Audit Trail": auditTrail,
+    "Audit Trail": AuditTrail,
   };
 
   const handleLoginSuccess = (account) => {
